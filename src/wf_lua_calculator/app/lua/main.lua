@@ -1,5 +1,7 @@
 -- Calculator watchface: plain AMOLED-dark, pure Lua (works on any firmware).
 -- Keys: AC/C, backspace, %, ÷ × - +, =, ., ±. Chains left to right; = repeats.
+-- All text is PNG glyphs from gen_assets.py: lvgl fonts are missing on some
+-- devices (Redmi Watch 4 showed every label blank).
 
 local lvgl = require("lvgl")
 
@@ -9,16 +11,19 @@ local BG      = 0x000000
 local DIGIT   = 0x1C1C1E
 local FUNC    = 0x3A3A3C
 local ACCENT  = 0xFF9F0A
-local GREY    = 0x8E8E93
+local DIR     = SCRIPT_PATH or "/"
+local HIDDEN  = lvgl.FLAG.HIDDEN
 
-local fonts = {}
-local function font(size)
-    if not fonts[size] then
-        local ok, f = pcall(lvgl.Font, "MiSans-Demibold", size, "normal")
-        fonts[size] = (ok and f) or lvgl.Font("MiSans-Demibold", 28, "normal")
-    end
-    return fonts[size]
-end
+-- GLYPHS (written by gen_assets.py)
+local GW = {
+    d60 = { ["0"] = 38, ["1"] = 26, ["2"] = 34, ["3"] = 36, ["4"] = 36, ["5"] = 36, ["6"] = 37, ["7"] = 32, ["8"] = 38, ["9"] = 37, [","] = 17, ["."] = 17, ["-"] = 28, ["+"] = 37, ["e"] = 34, ["E"] = 36, ["r"] = 24, ["o"] = 35 },
+    d50 = { ["0"] = 32, ["1"] = 22, ["2"] = 29, ["3"] = 30, ["4"] = 30, ["5"] = 30, ["6"] = 31, ["7"] = 27, ["8"] = 32, ["9"] = 30, [","] = 14, ["."] = 14, ["-"] = 23, ["+"] = 31, ["e"] = 28, ["E"] = 30, ["r"] = 20, ["o"] = 29 },
+    d42 = { ["0"] = 27, ["1"] = 18, ["2"] = 24, ["3"] = 25, ["4"] = 25, ["5"] = 26, ["6"] = 26, ["7"] = 22, ["8"] = 27, ["9"] = 26, [","] = 12, ["."] = 12, ["-"] = 19, ["+"] = 26, ["e"] = 24, ["E"] = 25, ["r"] = 17, ["o"] = 25 },
+    d34 = { ["0"] = 22, ["1"] = 15, ["2"] = 20, ["3"] = 20, ["4"] = 20, ["5"] = 20, ["6"] = 21, ["7"] = 18, ["8"] = 22, ["9"] = 21, [","] = 10, ["."] = 10, ["-"] = 16, ["+"] = 21, ["e"] = 19, ["E"] = 20, ["r"] = 14, ["o"] = 20 },
+    x = { ["0"] = 14, ["1"] = 10, ["2"] = 13, ["3"] = 13, ["4"] = 13, ["5"] = 13, ["6"] = 14, ["7"] = 12, ["8"] = 14, ["9"] = 14, [","] = 6, ["."] = 6, ["-"] = 10, ["+"] = 14, ["e"] = 12, ["/"] = 14, ["x"] = 14, ["="] = 14, [" "] = 6 },
+    t = { ["0"] = 13, ["1"] = 9, ["2"] = 12, ["3"] = 12, ["4"] = 12, ["5"] = 12, ["6"] = 12, ["7"] = 11, ["8"] = 13, ["9"] = 12, [":"] = 6 },
+}
+-- /GLYPHS
 
 local root = lvgl.Object(nil, {
     w = W, h = H, bg_color = BG, bg_opa = lvgl.OPA(100), border_width = 0, pad_all = 0,
@@ -28,24 +33,45 @@ root:add_flag(lvgl.FLAG.EVENT_BUBBLE)
 root:clear_flag(lvgl.FLAG.CLICKABLE) -- empty space must reach the band (long-press = switch watchface)
 
 -- ------------------------------------------------------------------ display
-local clock = lvgl.Label(root, {
-    text = "", text_color = GREY, text_font = font(20),
-    align = { type = lvgl.ALIGN.TOP_MID, x_ofs = 0, y_ofs = 14 },
-})
-local expr_label = lvgl.Label(root, {
-    text = "", text_color = GREY, text_font = font(22),
-    align = { type = lvgl.ALIGN.TOP_RIGHT, x_ofs = -26, y_ofs = 44 },
-})
-local display = lvgl.Label(root, {
-    text = "0", text_color = 0xFFFFFF, text_font = font(60),
-    align = { type = lvgl.ALIGN.TOP_RIGHT, x_ofs = -24, y_ofs = 62 },
-})
+-- sprite text: n glyph images; glyph files are <set><byte>.png
+local function sprite_text(n)
+    local t = { objs = {}, srcs = {}, text = "" }
+    for i = 1, n do
+        t.objs[i] = root:Image { src = DIR .. "t48.png" }
+        t.objs[i]:add_flag(HIDDEN)
+    end
+    return t
+end
+-- x is the right edge ("right") or the centre ("center"); y the top
+local function draw(t, s, set, x, y, align)
+    t.text = s
+    local gw = GW[set]
+    local w = 0
+    for i = 1, #s do w = w + (gw[s:sub(i, i)] or 0) end
+    local cx = align == "center" and x - w // 2 or x - w
+    for i, o in ipairs(t.objs) do
+        local c = s:sub(i, i)
+        if gw[c] and c ~= " " then
+            local f = set .. c:byte() .. ".png"
+            if t.srcs[i] ~= f then o:set { src = DIR .. f }; t.srcs[i] = f end
+            o:set { x = cx, y = y }
+            o:clear_flag(HIDDEN)
+        else
+            o:add_flag(HIDDEN)
+        end
+        cx = cx + (gw[c] or 0)
+    end
+end
+
+local clock = sprite_text(5)        -- 12:34
+local expr_label = sprite_text(40)  -- "-123,456,789,012 x -123,456,789,012 ="
+local display = sprite_text(16)     -- "-123,456,789,012"
 
 -- ------------------------------------------------------------------ logic
 -- acc <op> cur ; fresh = next digit starts a new number
 local acc, op, cur, fresh = nil, nil, "0", true
 local last_op, last_b = nil, nil -- for repeated =
-local SYM = { ["/"] = "÷", ["x"] = "×", ["-"] = "-", ["+"] = "+" }
+local SYM = { ["/"] = "/", ["x"] = "x", ["-"] = "-", ["+"] = "+" } -- glyph set "x" draws / and x as ÷ ×
 
 local function fmt(v)
     if v ~= v or v == math.huge or v == -math.huge then return "Error" end
@@ -71,18 +97,12 @@ local function pretty(s)
     return sign .. int .. rest
 end
 
-local shown_size
 local function refresh()
     local text = pretty(cur)
     local n = #text
     local size = n <= 7 and 60 or n <= 9 and 50 or n <= 11 and 42 or 34
-    if size ~= shown_size then
-        shown_size = size
-        -- keep the number's baseline at the same place whatever the size
-        display:set { text_font = font(size),
-            align = { type = lvgl.ALIGN.TOP_RIGHT, x_ofs = -24, y_ofs = 62 + (60 - size) } }
-    end
-    display:set { text = text }
+    -- keep the number's baseline at the same place whatever the size
+    draw(display, text, "d" .. size, W - 24, 62 + (60 - size), "right")
 end
 
 local set_expr, update_keys -- defined below / after the keys exist
@@ -133,7 +153,7 @@ local function press(k)
     update_keys()
 end
 
-function set_expr(t) expr_label:set { text = t } end
+function set_expr(t) draw(expr_label, t, "x", W - 26, 44, "right") end
 
 -- ------------------------------------------------------------------ keys
 local KEYS = {
@@ -143,7 +163,9 @@ local KEYS = {
     { "1", "2", "3", "+" },
     { "+/-", "0", ".", "=" },
 }
-local LABEL = { ["/"] = "÷", ["x"] = "×", ["+/-"] = "±" }
+-- label image per key: k_<id>.png (operators also k_<id>_on.png, accent on white)
+local LABEL = { ["<"] = "bs", ["%"] = "pct", ["+/-"] = "pm", ["."] = "dot", ["="] = "eq",
+    ["/"] = "div", ["x"] = "mul", ["-"] = "sub", ["+"] = "add" }
 -- 4 x 5 pills, 72 x 60, gaps 8: 312 wide (12 px sides), rows from y=134 to 466
 local BW, BH, GX, GY, X0, Y0 = 72, 60, 8, 8, 12, 134
 
@@ -158,7 +180,10 @@ local keys = {} -- k -> { obj, label, bg, fg }
 local function paint(key, pressed)
     local bg = pressed and lighten(key.bg) or key.bg
     if key.shown ~= bg then key.obj:set { bg_color = bg }; key.shown = bg end
-    if key.shown_fg ~= key.fg then key.label:set { text_color = key.fg }; key.shown_fg = key.fg end
+    if key.shown_fg ~= key.fg then
+        key.label:set { src = DIR .. "k_" .. key.id .. (key.fg == ACCENT and "_on" or "") .. ".png" }
+        key.shown_fg = key.fg
+    end
 end
 
 for r, row in ipairs(KEYS) do
@@ -174,18 +199,16 @@ for r, row in ipairs(KEYS) do
         obj:clear_flag(lvgl.FLAG.SCROLLABLE)
         obj:add_flag(lvgl.FLAG.EVENT_BUBBLE)
         obj:add_flag(lvgl.FLAG.CLICKABLE)
-        local label = lvgl.Label(obj, {
-            text = LABEL[k] or k, text_color = 0xFFFFFF, align = lvgl.ALIGN.CENTER,
-            text_font = font(is_op and 34 or (#k > 1 and 26 or 32)),
-        })
-        local key = { obj = obj, label = label, bg = bg, base_bg = bg, fg = 0xFFFFFF, shown = bg, shown_fg = 0xFFFFFF }
+        local id = LABEL[k] or k
+        local label = obj:Image { src = DIR .. "k_" .. id .. ".png", align = lvgl.ALIGN.CENTER }
+        local key = { obj = obj, label = label, id = id, bg = bg, base_bg = bg, fg = 0xFFFFFF, shown = bg, shown_fg = 0xFFFFFF }
         keys[k] = key
         obj:onevent(lvgl.EVENT.ALL, function(_, code)
             if code == lvgl.EVENT.PRESSED then paint(key, true)
             elseif code == lvgl.EVENT.RELEASED or code == lvgl.EVENT.PRESS_LOST then paint(key, false)
             elseif code == lvgl.EVENT.CLICKED then
                 local ok, err = pcall(press, k)
-                if not ok then cur = "Error"; set_expr(tostring(err)); refresh() end
+                if not ok then cur = "Error"; set_expr(""); refresh() end -- glyphs cannot spell err
             end
         end)
     end
@@ -199,7 +222,7 @@ function update_keys()
         paint(key, false)
     end
     local ac = (not fresh and cur ~= "0") and "C" or "AC"
-    if keys.AC.text ~= ac then keys.AC.label:set { text = ac }; keys.AC.text = ac end
+    if keys.AC.text ~= ac then keys.AC.label:set { src = DIR .. "k_" .. ac .. ".png" }; keys.AC.text = ac end
 end
 
 refresh()
@@ -209,9 +232,9 @@ update_keys()
 local ok_dm, dataman = pcall(require, "dataman")
 if ok_dm and dataman then
     local hh, mm = 0, 0
-    local function show() clock:set { text = string.format("%02d:%02d", hh, mm) } end
-    pcall(dataman.subscribe, "timeHour", clock, function(_, v) hh = v // 256; show() end)
-    pcall(dataman.subscribe, "timeMinute", clock, function(_, v) mm = v // 256; show() end)
+    local function show() draw(clock, string.format("%02d:%02d", hh, mm), "t", W // 2, 14, "center") end
+    pcall(dataman.subscribe, "timeHour", root, function(_, v) hh = v // 256; show() end)
+    pcall(dataman.subscribe, "timeMinute", root, function(_, v) mm = v // 256; show() end)
 end
 
 if CALC_TEST then CALC_TEST.press, CALC_TEST.display, CALC_TEST.expr, CALC_TEST.keys = press, display, expr_label, keys end

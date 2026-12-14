@@ -7,7 +7,7 @@
    "h": 480,
    "r": 28,
    "zip": "band10pro.zip",
-   "zipSize": 1035166
+   "zipSize": 1111459
   },
   {
    "id": "band9pro",
@@ -16,7 +16,7 @@
    "h": 480,
    "r": 28,
    "zip": "band9pro.zip",
-   "zipSize": 765941
+   "zipSize": 842444
   },
   {
    "id": "band8pro",
@@ -25,7 +25,7 @@
    "h": 480,
    "r": 28,
    "zip": "band8pro.zip",
-   "zipSize": 765941
+   "zipSize": 842444
   },
   {
    "id": "band10",
@@ -34,7 +34,7 @@
    "h": 520,
    "r": 106,
    "zip": "band10.zip",
-   "zipSize": 573305
+   "zipSize": 625631
   },
   {
    "id": "band9",
@@ -43,7 +43,7 @@
    "h": 490,
    "r": 90,
    "zip": "band9.zip",
-   "zipSize": 509430
+   "zipSize": 555849
   },
   {
    "id": "redmiwatch4",
@@ -52,7 +52,7 @@
    "h": 450,
    "r": 80,
    "zip": "redmiwatch4.zip",
-   "zipSize": 1021543
+   "zipSize": 1108365
   },
   {
    "id": "redmiwatch6",
@@ -61,7 +61,7 @@
    "h": 514,
    "r": 80,
    "zip": "redmiwatch6.zip",
-   "zipSize": 1241606
+   "zipSize": 1347375
   },
   {
    "id": "watchs3",
@@ -70,7 +70,7 @@
    "h": 466,
    "r": 233,
    "zip": "watchs3.zip",
-   "zipSize": 837123
+   "zipSize": 911946
   },
   {
    "id": "watchs4",
@@ -79,7 +79,7 @@
    "h": 466,
    "r": 233,
    "zip": "watchs4.zip",
-   "zipSize": 837123
+   "zipSize": 911946
   }
  ],
  "faces": [
@@ -147,7 +147,7 @@
    },
    "calculator": {
     "file": "lua_calculator.face",
-    "size": 654092
+    "size": 740700
    },
    "expenses": {
     "file": "lua_expenses.face",
@@ -181,7 +181,7 @@
    },
    "calculator": {
     "file": "lua_calculator_band9pro.face",
-    "size": 65620
+    "size": 152228
    },
    "expenses": {
     "file": "lua_expenses_band9pro.face",
@@ -203,7 +203,7 @@
    },
    "calculator": {
     "file": "lua_calculator_band8pro.face",
-    "size": 65620
+    "size": 152228
    },
    "expenses": {
     "file": "lua_expenses_band8pro.face",
@@ -225,7 +225,7 @@
    },
    "calculator": {
     "file": "lua_calculator_band10.face",
-    "size": 57980
+    "size": 120096
    },
    "expenses": {
     "file": "lua_expenses_band10.face",
@@ -247,7 +247,7 @@
    },
    "calculator": {
     "file": "lua_calculator_band9.face",
-    "size": 53172
+    "size": 109940
    },
    "expenses": {
     "file": "lua_expenses_band9.face",
@@ -269,7 +269,7 @@
    },
    "calculator": {
     "file": "lua_calculator_redmiwatch4.face",
-    "size": 126700
+    "size": 223012
    },
    "expenses": {
     "file": "lua_expenses_redmiwatch4.face",
@@ -291,7 +291,7 @@
    },
    "calculator": {
     "file": "lua_calculator_redmiwatch6.face",
-    "size": 154280
+    "size": 269420
    },
    "expenses": {
     "file": "lua_expenses_redmiwatch6.face",
@@ -313,7 +313,7 @@
    },
    "calculator": {
     "file": "lua_calculator_watchs3.face",
-    "size": 84020
+    "size": 168316
    },
    "expenses": {
     "file": "lua_expenses_watchs3.face",
@@ -335,7 +335,7 @@
    },
    "calculator": {
     "file": "lua_calculator_watchs4.face",
-    "size": 84020
+    "size": 168316
    },
    "expenses": {
     "file": "lua_expenses_watchs4.face",

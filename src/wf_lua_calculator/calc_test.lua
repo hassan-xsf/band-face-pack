@@ -5,6 +5,7 @@ local function obj(props)
   function o:add_flag() end
   function o:set(p) for k, v in pairs(p) do self.props[k] = v end end
   function o:onevent(_, f) self.cb = f end
+  function o:Image(p) return obj(p) end
   return o
 end
 package.preload.lvgl = function()
@@ -22,7 +23,7 @@ dofile("app/lua/main.lua")
 local T = CALC_TEST
 local function tap(seq)
   for k in seq:gmatch("%S+") do T.keys[k].obj.cb(nil, 4) end -- CLICKED through the real handler
-  return T.display.props.text
+  return T.display.text
 end
 local function check(seq, want)
   tap("AC"); tap("AC")
@@ -49,15 +50,15 @@ check("5 - 5 =", "0")
 check("0 . 1 + 0 . 2 =", "0.3")
 -- C clears the entry only, AC clears everything
 tap("AC"); tap("AC"); tap("9 + 5 AC 2 =")
-assert(T.display.props.text == "11", "C should keep 9 +")
-assert(T.keys.AC.label.props.text == "AC")
-tap("4"); assert(T.keys.AC.label.props.text == "C")
+assert(T.display.text == "11", "C should keep 9 +")
+assert(T.keys.AC.text == "AC")
+tap("4"); assert(T.keys.AC.text == "C")
 -- operator highlight
 tap("AC AC 3 +"); assert(T.keys["+"].fg ~= 0xFFFFFF and T.keys["+"].bg == 0xFFFFFF, "+ should be highlighted")
 tap("4"); assert(T.keys["+"].bg ~= 0xFFFFFF, "highlight should clear when typing")
-assert(T.expr.props.text == "3 +")
-tap("="); assert(T.expr.props.text == "3 + 4 =")
+assert(T.expr.text == "3 +")
+tap("="); assert(T.expr.text == "3 + 4 =")
 -- error recovers only with AC
-tap("AC AC 1 / 0 = 5"); assert(T.display.props.text == "Error")
-tap("AC 5"); assert(T.display.props.text == "5")
+tap("AC AC 1 / 0 = 5"); assert(T.display.text == "Error")
+tap("AC 5"); assert(T.display.text == "5")
 print("all calc checks passed")
